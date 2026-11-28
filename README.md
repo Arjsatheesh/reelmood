@@ -1,0 +1,82 @@
+# Reelmood
+
+**Movies for how you feel.** Answer four quick questions about your mood and Reelmood suggests films that fit, shows where to watch them in your country, and lets you keep a Letterboxd-style watchlist and diary.
+
+<!-- Add a screenshot after you deploy:  ![Reelmood home page](docs/screenshot.png) -->
+
+**Live demo:** _add your link here_  ·  **Built by:** Arjun Satheesh
+
+## Features
+
+- **Mood quiz:** mood, up to three genres, time available and tone, scored against live TMDB data.
+- **Where to watch:** streaming, rental and purchase options with logos, switchable between UAE, India, US and UK.
+- **Landing page:** trending hero with a poster fan, a popular-movies row with genre filters and a shuffle button, and review snippets from TMDB users.
+- **Search:** debounced live search with keyboard navigation (arrow keys, Enter, Esc) and a clear button.
+- **Movie details:** embedded trailer (loads only when clicked), director, cast, age rating, reviews and "More like this".
+- **Watchlist, reviews and diary:** rate and review films, log them by date, undo any change from a toast. Stored in the browser with `localStorage`.
+- **Backup:** export and import your diary and watchlist as a JSON file.
+- **Share picks:** native share sheet on phones, clipboard copy on desktop.
+- **Works offline-safe:** if TMDB can't be reached, the app falls back to a built-in list of 33 films.
+- **Accessible and responsive:** keyboard support, ARIA roles, reduced-motion support, mobile bottom bar, skeleton loaders.
+
+## How the matching works
+
+Each film gets a score from your answers (`score()` in `app.js`):
+
+| Signal | Points |
+| --- | --- |
+| Film suits your mood (mapped from its genres) | +3 |
+| Each genre you picked that the film has | +2 |
+| Tone matches (light / mixed / intense) | +2 (or +1 if one step off) |
+| Longer than your time limit | -4 |
+
+The top six scores are shown, ties broken by rating. The percentage is the score divided by the best possible score for your answers.
+
+## Tech
+
+Vanilla HTML, CSS and JavaScript (no framework, no build step) · [TMDB API](https://www.themoviedb.org/documentation/api) · Cloudflare Workers (API proxy) · `localStorage` · GitHub Pages.
+
+## Project structure
+
+```
+index.html        page markup
+style.css         all styles
+app.js            all logic (quiz, TMDB calls, search, watchlist, diary)
+config.js         public settings (proxy URL, default region)
+config.local.js   your private TMDB key for local testing (git-ignored)
+worker/           Cloudflare Worker that hides the TMDB key
+```
+
+## Run it locally
+
+1. Get a free API key at [themoviedb.org/settings/api](https://www.themoviedb.org/settings/api).
+2. Put it in `config.local.js`:
+   ```js
+   window.REELMOOD_CONFIG = Object.assign(window.REELMOOD_CONFIG || {}, { apiKey: "YOUR_KEY" });
+   ```
+3. Start a local server and open <http://localhost:8000>:
+   ```bash
+   python3 -m http.server 8000
+   ```
+
+Without a key the app still runs on the built-in list.
+
+## Deploy safely (hide the API key)
+
+A key in a public website's code can be copied by anyone, so the live site calls a small Cloudflare Worker that adds the key on the server.
+
+1. Install Wrangler and sign in: `npm install -g wrangler` then `wrangler login`.
+2. Open `worker/wrangler.toml` and replace `YOUR-USERNAME` in `ALLOWED_ORIGINS` with your GitHub username.
+3. From the `worker` folder: `wrangler secret put TMDB_KEY` (paste your key), then `wrangler deploy`.
+4. Copy the Worker URL it prints into `config.js` as `proxy`.
+5. Push the project to GitHub (`config.local.js` is ignored) and turn on **Settings → Pages → Deploy from branch → main**.
+
+The Worker only allows read-only movie endpoints and only answers requests from the origins you list. Responses are cached for 10 minutes at Cloudflare's edge.
+
+## Credits
+
+Movie data, posters and reviews from [TMDB](https://www.themoviedb.org). Streaming availability from JustWatch via TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+## Ideas for next
+
+Group mode (find films that suit everyone), a stats page for the diary, custom lists, an installable PWA, and unit tests for `score()`.

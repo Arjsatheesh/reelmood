@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reelmood: movies for how you feel</title>
+<meta name="theme-color" content="#0b0909">
+<meta property="og:title" content="Reelmood: movies for how you feel">
+<meta property="og:description" content="Answer four quick questions about your mood and get movie picks that fit, with where to watch them.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🎬%3C/text%3E%3C/svg%3E">
+<meta name="description" content="Answer four quick questions about your mood and get movie picks that fit.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="nav" id="nav">
+  <button class="logo" id="logoHome" aria-label="Reelmood home">Reel<i>mood</i></button>
+  <div class="search">
+    <input id="q" type="search" placeholder="Search any movie…" aria-label="Search movies" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="sres" aria-autocomplete="list">
+    <button class="qx" id="qclear" type="button" aria-label="Clear search" hidden>×</button>
+    <div id="sres" role="listbox" aria-label="Search results" hidden></div>
+  </div>
+  <div class="navlinks"><a href="#popular">Popular</a><a href="#reviews">Reviews</a><a href="#moods">Moods</a><button id="navLib" aria-label="My films" title="My films"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg><span class="lbl">My films</span></button></div>
+  <label class="reg"><span class="sr">Streaming region</span>
+    <select id="region"><option value="AE">UAE</option><option value="IN">India</option><option value="US">United States</option><option value="GB">United Kingdom</option></select></label>
+  <button class="btn sm" id="navPick">Pick by mood</button>
+</nav>
+<div id="home">
+  <section class="hero loading" id="hero">
+    <div class="hsk" aria-hidden="true"></div><span class="grain" aria-hidden="true"></span>
+    <div class="hero-in">
+      <div class="pill"><span class="dot" aria-hidden="true"></span><span id="pilltxt"></span></div>
+      <h1>How are you feeling tonight?</h1>
+      <p>Tell us your mood and we’ll find the movie. Or browse what everyone is watching right now.</p>
+      <div class="row"><button class="btn" id="heroPick">Pick a movie for my mood</button><a class="btn alt" href="#popular">See what’s popular</a></div>
+    </div>
+    <div class="fan" id="fan" hidden></div>
+    <button class="feat" id="feat" hidden></button>
+  </section>
+  <section class="sec" id="popular"><div class="shrow"><h2 class="sh">Popular right now</h2><div class="pillbar"><div class="pills" id="pills" role="group" aria-label="Filter by genre"></div><button class="gp shuf" id="popshuf" type="button">⟳ Shuffle</button></div></div><div class="scroller" id="scroller" aria-label="Popular movies"></div></section>
+  <section class="sec" id="reviews" hidden><div class="shrow"><h2 class="sh">What people are saying</h2><button class="btn sm alt" id="revshuf" hidden>Shuffle reviews</button></div><div class="revgrid" id="revgrid"></div></section>
+  <div class="band"><section class="sec" id="moods"><h2 class="sh">Not sure what to watch? Start with your mood</h2><div class="moods" id="moodgrid"></div></section></div>
+  <div class="foot">Movie data, posters and reviews from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming availability from JustWatch.</div>
+</div>
+
+<div id="lib" hidden>
+  <div class="sec"><div class="libhead"><div><h2 class="sh">My films</h2><p class="hint" id="libstats"></p></div>
+      <div class="libacts"><button class="btn sm alt" id="exp">Export backup</button><button class="btn sm alt" id="imp">Import backup</button><input type="file" id="impfile" accept="application/json,.json" hidden></div></div>
+    <p class="sharemsg" id="libmsg" role="status"></p>
+    <div class="tabs" role="group" aria-label="My films sections"><button id="tabWL" aria-selected="true">Watchlist</button><button id="tabDiary" aria-selected="false">Diary</button></div>
+    <div id="libbody"></div></div>
+</div>
+
+<div id="quiz" hidden>
+  <div class="wrap">
+    <header><div class="logo" id="quizLogo" role="button" tabindex="0">Reel<i>mood</i></div><div class="steps" id="steps" aria-hidden="true"></div></header>
+    <main id="app"></main>
+  </div>
+</div>
+
+<div class="bar" id="bar"><button class="btn" id="barPick">Pick a movie by mood</button></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<div class="overlay" id="modal" hidden role="dialog" aria-modal="true" aria-label="Movie details">
+  <div class="panel"><button class="x" id="mclose" aria-label="Close">×</button><div id="mbody"></div></div>
+</div>
+
+<script src="config.js"></script>
+<script src="config.local.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

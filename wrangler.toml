@@ -1,0 +1,8 @@
+name = "reelmood-api"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+# Websites allowed to use this proxy (origin only: no path, no trailing slash).
+# Replace YOUR-USERNAME with your GitHub username. The localhost entries are for local testing.
+ALLOWED_ORIGINS = "https://YOUR-USERNAME.github.io,http://localhost:8000,http://127.0.0.1:8000"
