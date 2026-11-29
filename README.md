@@ -14,6 +14,8 @@
 - **Search:** debounced live search with keyboard navigation (arrow keys, Enter, Esc) and a clear button.
 - **Movie details:** embedded trailer (loads only when clicked), director, cast, age rating, reviews and "More like this".
 - **Watchlist, reviews and diary:** rate and review films, log them by date, undo any change from a toast. Stored in the browser with `localStorage`.
+- **Cast, crew and filmography:** a Cast & crew tab in every movie popup. Click any actor, director or writer to see their biography and full filmography with posters, filterable by role (acting, directing, writing...) and sortable by newest or most popular. A Back button retraces your steps.
+- **Personalised picks:** a "Picked for you" row built from the films you rate 4+ in your diary, using TMDB recommendations plus your genre tastes, skipping films you have already logged or saved. Worked out in the browser.
 - **Backup:** export and import your diary and watchlist as a JSON file.
 - **Share picks:** native share sheet on phones, clipboard copy on desktop.
 - **Works offline-safe:** if TMDB can't be reached, the app falls back to a built-in list of 33 films.

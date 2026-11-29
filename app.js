@@ -59,7 +59,7 @@ const GNAME = Object.fromEntries(Object.entries(GID).map(([n,i])=>[i,n]));
 const MOOD_GENRES = {happy:["Comedy","Animation","Family","Adventure"],stressed:["Comedy","Animation","Family","Fantasy"],curious:["Mystery","Sci-Fi","Thriller","Drama"],heartbroken:["Drama","Romance","Animation"],bored:["Action","Thriller","Comedy","Adventure"],adventurous:["Adventure","Action","Fantasy","Sci-Fi"]};
 const LIGHT = ["Comedy","Animation","Family","Romance","Adventure","Fantasy"];
 const HEAVY = ["Thriller","Horror","Crime","Drama","Mystery","War"];
-const live = () => !!(CONFIG.proxy || CONFIG.apiKey);
+const live = () => !!(CONFIG.proxy || CONFIG.apiKey) && !CONFIG.down;   // down = TMDB failed to load, so run on the built-in list
 const esc = s => String(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
 /* ---------- TMDB ---------- */
@@ -81,7 +81,7 @@ function norm(x){
   const mo = Object.keys(MOOD_GENRES).filter(k=>MOOD_GENRES[k].some(n=>g.includes(n)));
   const l = g.filter(n=>LIGHT.includes(n)).length, h = g.filter(n=>HEAVY.includes(n)).length;
   return {id:x.id,t:x.title,y:(x.release_date||"").slice(0,4),m:null,g,mo,tone:l>h?1:h>l?3:2,
-          r:Math.round(x.vote_average*10)/10,d:x.overview,poster:x.poster_path?IMG+x.poster_path:null};
+          r:Math.round(x.vote_average*10)/10,d:x.overview,poster:x.poster_path?IMG+x.poster_path:null,gi:x.genre_ids||[]};
 }
 async function candidates(){
   const base = {sort_by:"vote_average.desc","vote_count.gte":2500,include_adult:false};
@@ -349,8 +349,18 @@ async function loadReviews(list){
 }
 $("#revgrid").onclick = e => { const b = e.target.closest("button"); if (b) openModal(b.dataset.id); };
 $("#revshuf").onclick = renderReviews;
+function showNotice(err){
+  const msg = String((err && err.message) || ""), el = $("#notice");
+  const hint = /401/.test(msg) ? "Your TMDB API key looks invalid or was deactivated. Use a valid key."
+    : /403/.test(msg) ? "The Worker is blocking this website. Check ALLOWED_ORIGINS in Cloudflare."
+    : /Failed to fetch|NetworkError|Load failed/i.test(msg) ? "Check your internet connection, and the Worker address if you use one."
+    : "";
+  el.textContent = err ? `Couldn’t load live data from TMDB (${msg||"unknown error"}), so you’re seeing the built-in list with limited details. ${hint}`
+                       : "No TMDB key is set, so you’re seeing the built-in list with limited details. Add a key to config.local.js (or a Worker URL to config.js).";
+  el.hidden = false;
+}
 async function initHome(){
-  if (!live()) return fallbackHome();
+  if (!live()){ showNotice(null); return fallbackHome(); }
   $("#scroller").innerHTML = SKEL_CARDS;
   try{
     const [p1, p2, p3, trend, top] = await Promise.all([tmdb("/movie/popular",{page:1}), tmdb("/movie/popular",{page:2}), tmdb("/movie/popular",{page:3}), tmdb("/trending/movie/week"), tmdb("/movie/top_rated",{page:1+Math.floor(Math.random()*5)})]);
@@ -358,31 +368,35 @@ async function initHome(){
     popAll = pop.results; sampleRow(popAll); renderHero(trend.results[0]); renderFan(trend.results);
     /* Many new movies have no reviews yet, so also look at top-rated ones */
     const pool = [...pop.results, ...top.results].filter((m,i,a)=>a.findIndex(n=>n.id===m.id)===i);
-    loadReviews(pool);
-  }catch(e){ fallbackHome(); }
+    loadReviews(pool); loadForYou();
+  }catch(e){ CONFIG.down = true; showNotice(e); fallbackHome(); updatePill(); }
 }
 
 /* Detail modal */
 function modalHTML(mv, reviews){
   const m = mini(mv);
   const metaText = [mv.y, mv.m?fmt(mv.m):null, mv.g.join(", "), "★ "+mv.r].filter(Boolean).join(" · ");
-  const crew = [mv.dir?`<span>Directed by <b>${esc(mv.dir)}</b></span>`:"", mv.cast&&mv.cast.length?`<span>Starring <b>${esc(mv.cast.join(", "))}</b></span>`:""].join("");
+  const pl = p => `<button class="plink" type="button" data-pid="${p.id}">${esc(p.name)}</button>`;
+  const crew = [mv.dirs&&mv.dirs.length?`<span>Directed by ${mv.dirs.slice(0,2).map(pl).join(", ")}</span>`:"", mv.top&&mv.top.length?`<span>Starring ${mv.top.map(pl).join(", ")}</span>`:""].join("");
   const rv = (reviews||[]).map(x=>`<blockquote><p>${esc(clip(x.content,380))}</p><footer>${esc(x.author)}${x.author_details&&x.author_details.rating?` · ★ ${x.author_details.rating}/10`:""}</footer></blockquote>`).join("");
   const all = mv.prov&&mv.prov.link ? `<p class="links"><a href="${mv.prov.link}" target="_blank" rel="noopener">All watch options</a></p>` : "";
   /* The trailer is a thumbnail; the real player only loads when clicked (see click handler below) */
   const trailer = mv.trailerKey ? `<div class="trailer"><button class="tr" data-yt="${esc(mv.trailerKey)}" aria-label="Play trailer for ${esc(mv.t)}"><img src="https://img.youtube.com/vi/${esc(mv.trailerKey)}/hqdefault.jpg" alt=""><span class="play" aria-hidden="true">▶</span></button></div>` : "";
   const recs = mv.recs&&mv.recs.length ? `<div class="recs"><h4>More like this</h4><div class="recrow">${mv.recs.map(r=>`<button class="rec" data-rid="${r.id}"><img src="${r.poster}" alt="" loading="lazy"><span>${esc(r.t)}</span></button>`).join("")}</div></div>` : "";
-  return `<div class="mgrid"><div class="mposter">${mv.poster?`<img src="${mv.poster}" alt="">`:""}</div><div><h3>${esc(mv.t)}</h3><p class="meta">${mv.cert?`<span class="cert">${esc(mv.cert)}</span>`:""}${esc(metaText)}</p>${crew?`<p class="crew">${crew}</p>`:""}<p>${esc(mv.d)}</p><div id="acts" data-k="${m.k}"></div>${mv.prov!==undefined?`<div class="where full">${whereHTML(mv.prov,true)}</div>`:""}${all}${rv}</div>${trailer}${recs}</div>`;
+  const about = `<div class="mgrid"><div class="mposter">${mv.poster?`<img src="${mv.poster}" alt="">`:""}</div><div><h3>${esc(mv.t)}</h3><p class="meta">${mv.cert?`<span class="cert">${esc(mv.cert)}</span>`:""}${esc(metaText)}</p>${crew?`<p class="crew">${crew}</p>`:""}<p>${esc(mv.d)}</p><div id="acts" data-k="${m.k}"></div>${mv.prov!==undefined?`<div class="where full">${whereHTML(mv.prov,true)}</div>`:""}${all}${rv}</div>${trailer}${recs}</div>`;
+  if (!mv.people) return about;
+  return `<div class="mtabs" role="group" aria-label="Movie sections"><button type="button" data-tab="about" aria-selected="true">About</button><button type="button" data-tab="cast" aria-selected="false">Cast &amp; crew</button></div><div id="tab-about">${about}</div><div id="tab-cast" hidden>${castHTML(mv)}</div>`;
 }
 function openShell(html){
   if ($("#modal").hidden) lastFocus = document.activeElement;
   $("#mbody").innerHTML = html; $("#modal").hidden = false; document.body.style.overflow = "hidden"; $(".panel").scrollTop = 0; $("#mclose").focus();
 }
-function closeModal(){ modalTok++; $("#mbody").innerHTML = ""; $("#modal").hidden = true; document.body.style.overflow = ""; if (!$("#lib").hidden) renderLib(); else if (lastFocus && document.contains(lastFocus)) lastFocus.focus(); }
+function closeModal(){ modalTok++; mstack.length = 0; $("#mbody").innerHTML = ""; $("#modal").hidden = true; document.body.style.overflow = ""; if (!$("#lib").hidden) renderLib(); else if (lastFocus && document.contains(lastFocus)) lastFocus.focus(); }
 let modalTok = 0;
 async function openModal(id){
   const tok = ++modalTok;
-  openShell(SKEL_MODAL);
+  if (!$("#modal").hidden && $("#mbody").querySelector(".mgrid:not([role]),.person:not(.pskel)")) mstack.push($("#mbody").innerHTML);
+  openShell((mstack.length?BACKBTN:"")+SKEL_MODAL);
   try{
     const d = await tmdb("/movie/"+id,{append_to_response:"videos,reviews,watch/providers,credits,release_dates,recommendations"});
     if (tok !== modalTok) return;
@@ -393,13 +407,12 @@ async function openModal(id){
     if (v){ mv.trailer = "https://www.youtube.com/watch?v="+v.key; mv.trailerKey = v.key; }
     mv.prov = prov(d["watch/providers"].results);
     mv.cert = certOf(d.release_dates);
-    const dr = (d.credits.crew||[]).find(c=>c.job==="Director"); mv.dir = dr ? dr.name : null;
-    mv.cast = (d.credits.cast||[]).slice(0,4).map(c=>c.name);
+    Object.assign(mv, buildPeople(d.credits||{}));
     mv.recs = (d.recommendations.results||[]).filter(r=>r.poster_path).slice(0,4).map(r=>({id:r.id,t:r.title,poster:IMG+r.poster_path}));
-    $("#mbody").innerHTML = modalHTML(mv, d.reviews.results.filter(x=>x.content).slice(0,2)); afterModal();
+    $("#mbody").innerHTML = (mstack.length?BACKBTN:"") + modalHTML(mv, d.reviews.results.filter(x=>x.content).slice(0,2)); afterModal();
   }catch(e){ if (tok===modalTok) $("#mbody").innerHTML = "<p>Couldn’t load details. Check your connection and try again.</p>"; }
 }
-function openLocal(mv){ openShell(modalHTML(mv,[])); afterModal(); }
+function openLocal(mv){ openShell(modalHTML(mv,[])); afterModal(); $("#mbody").insertAdjacentHTML("beforeend",'<p class="empty" style="margin-top:16px">Cast, trailer, where-to-watch and more appear here when the live TMDB data is connected.</p>'); }
 $("#mclose").onclick = closeModal;
 $("#modal").onclick = e => { if (e.target.id==="modal") closeModal(); };
 document.addEventListener("keydown", e => { if (e.key==="Escape" && !$("#modal").hidden) closeModal(); });
@@ -416,7 +429,7 @@ const starsHTML = n => `<div class="st" role="img" aria-label="${n} out of 5 sta
 const fmtDate = d => new Date(d+"T00:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
 function mini(mv){
   const m = {k: mv.id ? String(mv.id) : "L-"+(mv.t||mv.title), id: mv.id||null, t: mv.t||mv.title,
-             y: String(mv.y || (mv.release_date||"").slice(0,4)), poster: mv.poster || (mv.poster_path?IMG+mv.poster_path:null)};
+             y: String(mv.y || (mv.release_date||"").slice(0,4)), poster: mv.poster || (mv.poster_path?IMG+mv.poster_path:null), gi: mv.gi || mv.genre_ids || null};
   REG[m.k] = m; return m;
 }
 function toggleWL(m){
@@ -426,7 +439,7 @@ function toggleWL(m){
 }
 function addLog(m, rating, review, date){
   const lid = Date.now()+Math.random().toString(36).slice(2,6);
-  DB.logs.unshift({k:m.k,id:m.id,t:m.t,y:m.y,poster:m.poster,rating,review,date,ts:Date.now(),lid});
+  DB.logs.unshift({k:m.k,id:m.id,t:m.t,y:m.y,poster:m.poster,gi:m.gi||null,rating,review,date,ts:Date.now(),lid});
   DB.watchlist = DB.watchlist.filter(x=>x.k!==m.k);   // watched it, so it leaves the watchlist
   save();
   return lid;
@@ -483,7 +496,9 @@ function renderLib(){
   $("#libstats").textContent = `${DB.logs.length} logged · ${DB.watchlist.length} on watchlist` + (avg ? ` · average ★ ${avg}` : "");
   $("#tabWL").setAttribute("aria-selected", libTab==="wl");
   $("#tabDiary").setAttribute("aria-selected", libTab==="diary");
+  $("#tabFY").setAttribute("aria-selected", libTab==="fy");
   const L = $("#libbody");
+  if (libTab==="fy"){ renderFY(L); return; }
   if (libTab==="wl"){
     DB.watchlist.forEach(m=>REG[m.k]=m);
     L.innerHTML = DB.watchlist.length
@@ -685,6 +700,7 @@ function refreshUI(k){
   const a = $("#acts"); if (a && a.dataset.k===k) renderActs(k);
   document.querySelectorAll("[data-wl]").forEach(b=>{ if (b.dataset.wl===k) b.textContent = inWL(k) ? "✓ In watchlist" : "+ Watchlist"; });
   if (!$("#lib").hidden) renderLib();
+  clearTimeout(fyTimer); fyTimer = setTimeout(loadForYou, 900);   // refresh "Picked for you" after diary changes
 }
 function toggleWLToast(m){
   const was = inWL(m.k);
@@ -770,5 +786,181 @@ async function loadPopular(){
     sampleRow(genreCache[g]);
   }catch(e){ if (seq === pseq) sc.innerHTML = '<p class="empty">Couldn’t load this genre. Try another.</p>'; }
 }
+
+/* ---------- PICKED FOR YOU (based on your diary) ---------- */
+/* How it works: films you rated 4+ are "seeds". TMDB's recommendations for each seed are combined:
+   a film recommended by several seeds, or high on one seed's list, scores higher. Genres you rate
+   highly add a small boost, genres you rate low subtract. Films already in your diary or watchlist are skipped. */
+const recCache = {};
+let fyTimer, fyCache = {sig:"", res:null};
+
+async function ensureGI(logs){                    // older diary entries may not have genre ids saved yet
+  const need = logs.filter(l=>l.id && !l.gi).slice(0,12);
+  await Promise.all(need.map(async l=>{ try{ l.gi = (await tmdb("/movie/"+l.id)).genres.map(g=>g.id); }catch(e){} }));
+  if (need.length) save();
+}
+async function forYou(){
+  if (!live()) return {why:"nolive",list:[],seeds:[]};
+  const rated = DB.logs.filter(x=>x.id && x.rating);
+  const seen = new Set(), seeds = [];
+  [...rated].filter(x=>x.rating>=4).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts).forEach(x=>{
+    if (!seen.has(x.id) && seeds.length<8){ seen.add(x.id); seeds.push(x); }
+  });
+  if (!seeds.length) return {why:rated.length?"norate":"nolog",list:[],seeds:[]};
+  const sig = seeds.map(s=>s.id+":"+s.rating).join(",")+"|"+DB.logs.length+"|"+DB.watchlist.length;
+  if (fyCache.sig === sig) return fyCache.res;
+  await ensureGI(rated);
+  const aff = {};
+  rated.forEach(l=>(l.gi||[]).forEach(g=>{ aff[g] = (aff[g]||0) + (l.rating-3); }));
+  const known = new Set([...DB.logs.map(l=>String(l.id)), ...DB.watchlist.map(w=>String(w.id))]);
+  await Promise.all(seeds.filter(s=>!recCache[s.id]).map(async s=>{
+    try{ recCache[s.id] = (await tmdb("/movie/"+s.id,{append_to_response:"recommendations"})).recommendations.results || []; }catch(e){}
+  }));
+  const pool = new Map();
+  seeds.forEach(s=>(recCache[s.id]||[]).forEach((c,rank)=>{
+    if (!c.poster_path || known.has(String(c.id))) return;
+    const w = (s.rating-3)/(1+rank/6);
+    const e = pool.get(c.id) || {c, rec:0, best:0, why:s};
+    e.rec += w; if (w > e.best){ e.best = w; e.why = s; }
+    pool.set(c.id, e);
+  }));
+  const list = [...pool.values()].map(e=>{
+    const g = (e.c.genre_ids||[]).reduce((a,id)=>a+(aff[id]||0),0)/Math.max(1,rated.length);
+    return {...e, score:e.rec*2 + g*0.6 + (e.c.vote_average-6)*0.3};
+  }).sort((a,b)=>b.score-a.score).slice(0,12)
+    .map(e=>({c:e.c, reason:`Because you rated ${e.why.t} ${"★".repeat(e.why.rating)}`}));
+  const res = {why:list.length?"ok":"empty", list, seeds};
+  fyCache = {sig, res};
+  return res;
+}
+
+/* Home page row */
+async function loadForYou(){
+  const r = await forYou(), sec = $("#foryou");
+  if (r.why !== "ok"){ sec.hidden = true; return; }
+  $("#fysub").textContent = "Based on films you rated 4★ or higher: " + r.seeds.slice(0,3).map(s=>s.t).join(", ") + (r.seeds.length>3 ? " and more" : "");
+  $("#fyrow").innerHTML = r.list.map(({c,reason})=>`<div class="cw2">${cardHTML(c,`data-id="${c.id}"`)}<p class="fyr">${esc(reason)}</p></div>`).join("");
+  sec.hidden = false;
+  loadWhere(r.list.map(x=>x.c));
+}
+$("#fyrow").onclick = e => { const c = e.target.closest(".card"); if (c) openModal(c.dataset.id); };
+
+/* My films → "For you" tab */
+async function renderFY(L){
+  L.innerHTML = '<p class="empty">Finding films you might like…</p>';
+  const r = await forYou();
+  if (libTab !== "fy") return;
+  const msg = {nolive:"Personal picks need the live movie catalog, which isn’t available right now.",
+               nolog:"Log a few films you’ve watched and rate them. Your picks will appear here.",
+               norate:"Rate a few films 4★ or higher in your diary to unlock picks.",
+               empty:"No new picks yet. Log and rate a few more films."};
+  if (r.why !== "ok"){ L.innerHTML = `<p class="empty">${msg[r.why]}</p>`; return; }
+  L.innerHTML = `<p class="hint" style="margin-top:0">Based on films you rated 4★ or higher. Everything is worked out in your browser.</p><div class="pgrid">${r.list.map(({c,reason})=>{
+    const m = mini(c);
+    return `<div class="cw"><button class="card" data-k="${esc(m.k)}"><div class="p">${thumb(m)}</div><b>${esc(m.t)}</b></button><p class="fyr">${esc(reason)}</p></div>`;
+  }).join("")}</div>`;
+}
+$("#tabFY").onclick = () => { libTab = "fy"; renderLib(); };
+
+/* ---------- CAST, CREW & FILMOGRAPHY ---------- */
+const P185 = "https://image.tmdb.org/t/p/w185";
+const BACKBTN = '<button class="mback" data-back type="button">← Back</button>';
+const SKEL_PERSON = '<div class="person pskel" role="status" aria-label="Loading"><div class="pphoto sk"></div><div><div class="sk skl h30 w60"></div><div class="sk skl w40"></div><div class="sk skl"></div><div class="sk skl w80"></div></div></div>';
+let mstack = [], personState = null;     // mstack remembers earlier popup screens so Back works
+
+function peopleCard(p, sub){
+  return `<button class="pc" data-pid="${p.id}"><div class="ph2">${p.photo?`<img src="${p.photo}" alt="" loading="lazy">`:`<span class="i2">${esc(p.name[0])}</span>`}</div><b>${esc(p.name)}</b><small>${esc(sub||"")}</small></button>`;
+}
+function castHTML(mv){
+  const P = mv.people;
+  return `<h4 class="ch">Key crew</h4><div class="cgrid">${P.crew.map(p=>peopleCard(p,p.jobs)).join("")||'<p class="empty">No crew listed.</p>'}</div>`
+       + `<h4 class="ch">Cast</h4><div class="cgrid">${P.cast.map(p=>peopleCard(p,p.char)).join("")||'<p class="empty">No cast listed.</p>'}</div>`;
+}
+/* Build the people lists for a movie from TMDB's credits */
+const KEYJOBS = ["Director","Screenplay","Writer","Story","Novel","Producer","Executive Producer","Original Music Composer","Director of Photography","Editor"];
+function buildPeople(credits){
+  const cast = (credits.cast||[]).slice(0,18).map(c=>({id:c.id,name:c.name,char:c.character,photo:c.profile_path?P185+c.profile_path:null}));
+  const by = new Map();
+  (credits.crew||[]).filter(c=>KEYJOBS.includes(c.job)).forEach(c=>{
+    const e = by.get(c.id) || {id:c.id,name:c.name,photo:c.profile_path?P185+c.profile_path:null,jobs:[]};
+    if (!e.jobs.includes(c.job)) e.jobs.push(c.job);
+    by.set(c.id, e);
+  });
+  const rank = e => Math.min(...e.jobs.map(j=>KEYJOBS.indexOf(j)));
+  const crew = [...by.values()].sort((a,b)=>rank(a)-rank(b)).slice(0,12).map(e=>({...e,jobs:e.jobs.join(", ")}));
+  const dirs = (credits.crew||[]).filter(c=>c.job==="Director").map(c=>({id:c.id,name:c.name}));
+  return {people:{cast,crew}, dirs, top:cast.slice(0,4).map(c=>({id:c.id,name:c.name}))};
+}
+
+/* Person screen */
+async function openPerson(id){
+  const tok = ++modalTok;
+  mstack.push($("#mbody").innerHTML);
+  $("#mbody").innerHTML = BACKBTN + SKEL_PERSON; $(".panel").scrollTop = 0;
+  try{
+    const d = await tmdb("/person/"+id,{append_to_response:"movie_credits"});
+    if (tok !== modalTok) return;
+    personState = {films:buildFilms(d), dept:"All", sort:"new", shown:48, bio:String(d.biography||"").replace(/\s+/g," ").trim()};
+    $("#mbody").innerHTML = BACKBTN + personHTML(d);
+    renderFilms();
+  }catch(e){
+    if (tok === modalTok) $("#mbody").innerHTML = BACKBTN + "<p>Couldn’t load this person. If you run your own Cloudflare Worker, update it with the latest worker.js so it allows person pages.</p>";
+  }
+}
+function personHTML(d){
+  const bits = [d.known_for_department?"Known for "+d.known_for_department:null, d.birthday?"Born "+fmtDate(d.birthday)+(d.place_of_birth?", "+d.place_of_birth:""):(d.place_of_birth||null), d.deathday?"Died "+fmtDate(d.deathday):null].filter(Boolean);
+  const bio = String(d.biography||"").replace(/\s+/g," ").trim();
+  return `<div class="person"><div class="pphoto">${d.profile_path?`<img src="${P185+d.profile_path}" alt="">`:""}</div>
+    <div class="pinfo"><h3>${esc(d.name)}</h3><p class="meta">${esc(bits.join(" · "))}</p>
+    ${bio?`<p class="bio" id="bio">${esc(clip(bio,460))}</p>${bio.length>460?'<button class="lnk" data-bio type="button">Read more</button>':""}`:""}</div>
+    <div class="pfilms" id="pfilms"></div></div>`;
+}
+/* One entry per film, with every role the person had on it */
+function buildFilms(d){
+  const m = new Map(), mc = d.movie_credits || {};
+  const add = (c, cat, role) => {
+    let f = m.get(c.id);
+    if (!f){ f = {id:c.id,t:c.title,date:c.release_date||"",pop:c.popularity||0,poster:c.poster_path?P185+c.poster_path:null,cats:new Set(),roles:[]}; m.set(c.id,f); }
+    f.cats.add(cat); if (role && !f.roles.includes(role)) f.roles.push(role);
+  };
+  (mc.cast||[]).forEach(c=>{
+    const self = /\b(self|himself|herself|themselves)\b|archive/i.test(c.character||"");
+    add(c, self?"Self":"Acting", self?"Self":(c.character?"as "+c.character:"Actor"));
+  });
+  (mc.crew||[]).forEach(c=>add(c, {Directing:"Directing",Writing:"Writing",Production:"Producing"}[c.department]||"Other", c.job));
+  return [...m.values()];
+}
+function renderFilms(){
+  const s = personState, host = $("#pfilms"); if (!s || !host) return;
+  const depts = ["All","Acting","Directing","Writing","Producing","Self","Other"].filter(x=>x==="All"||s.films.some(f=>f.cats.has(x)));
+  const list = s.films.filter(f=>s.dept==="All"||f.cats.has(s.dept))
+    .sort(s.sort==="pop" ? (a,b)=>b.pop-a.pop : (a,b)=>(b.date||"0000").localeCompare(a.date||"0000"));
+  host.innerHTML = `<div class="pbar"><div class="pills" role="group" aria-label="Filter by role">${depts.map(x=>`<button class="gp" type="button" data-dept="${x}" aria-pressed="${x===s.dept}">${x}${x==="All"?"":` <small>${s.films.filter(f=>f.cats.has(x)).length}</small>`}</button>`).join("")}</div>
+      <div class="pills" role="group" aria-label="Sort"><button class="gp" type="button" data-sort="new" aria-pressed="${s.sort==="new"}">Newest</button><button class="gp" type="button" data-sort="pop" aria-pressed="${s.sort==="pop"}">Most popular</button></div></div>
+    <h4 class="ch">${list.length} film${list.length===1?"":"s"}</h4>
+    <div class="cgrid">${list.slice(0,s.shown).map(f=>`<button class="pc" data-fid="${f.id}"><div class="ph2">${f.poster?`<img src="${f.poster}" alt="" loading="lazy">`:`<span class="i2">${esc((f.t||"?")[0])}</span>`}</div><b>${esc(f.t)}</b><small>${[f.date.slice(0,4),f.roles.slice(0,2).join(", ")].filter(Boolean).join(" · ")}</small></button>`).join("")}</div>
+    ${list.length>s.shown?`<div class="acts"><button class="btn sm alt" type="button" data-more>Show more (${list.length-s.shown})</button></div>`:""}`;
+}
+
+/* Clicks inside the popup */
+$("#mbody").addEventListener("click", e => {
+  if (e.target.closest("[data-back]")){
+    const h = mstack.pop();
+    if (h !== undefined){ modalTok++; $("#mbody").innerHTML = h; afterModal(); $(".panel").scrollTop = 0; }
+    return;
+  }
+  const tab = e.target.closest("[data-tab]");
+  if (tab){
+    document.querySelectorAll("#mbody [data-tab]").forEach(b=>b.setAttribute("aria-selected", b===tab));
+    $("#tab-about").hidden = tab.dataset.tab!=="about"; $("#tab-cast").hidden = tab.dataset.tab!=="cast";
+    return;
+  }
+  const pid = e.target.closest("[data-pid]"); if (pid){ openPerson(pid.dataset.pid); return; }
+  const fid = e.target.closest("[data-fid]"); if (fid){ openModal(fid.dataset.fid); return; }
+  const dp = e.target.closest("[data-dept]"); if (dp && personState){ personState.dept = dp.dataset.dept; personState.shown = 48; renderFilms(); return; }
+  const so = e.target.closest("[data-sort]"); if (so && personState){ personState.sort = so.dataset.sort; renderFilms(); return; }
+  if (e.target.closest("[data-more]") && personState){ personState.shown += 48; renderFilms(); return; }
+  if (e.target.closest("[data-bio]") && personState){ $("#bio").textContent = personState.bio; e.target.closest("[data-bio]").remove(); }
+});
 
 initHome();
