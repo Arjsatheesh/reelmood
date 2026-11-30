@@ -39,7 +39,7 @@
     <div class="fan" id="fan" hidden></div>
     <button class="feat" id="feat" hidden></button>
   </section>
-  <section class="sec" id="popular"><p class="notice" id="notice" role="status" hidden></p><div class="shrow"><h2 class="sh">Popular right now</h2><div class="pillbar"><div class="pills" id="pills" role="group" aria-label="Filter by genre"></div><button class="gp shuf" id="popshuf" type="button">⟳ Shuffle</button></div></div><div class="scroller" id="scroller" aria-label="Popular movies"></div></section>
+  <section class="sec" id="popular"><p class="notice" id="notice" role="status" hidden></p><div class="shrow"><h2 class="sh">Popular right now</h2><div class="pillbar"><div class="pills" id="pills" role="group" aria-label="Filter by genre"></div><select id="langSel" class="langsel" aria-label="Language"><option value="any">Any language</option><option value="en">English</option><option value="hi">Hindi</option><option value="ml">Malayalam</option><option value="ta">Tamil</option></select><button class="gp shuf" id="popshuf" type="button">⟳ Shuffle</button></div></div><div class="scroller" id="scroller" aria-label="Popular movies"></div></section>
   <section class="sec" id="foryou" hidden><div class="shrow"><h2 class="sh">Picked for you</h2><p class="fysub" id="fysub"></p></div><div class="scroller" id="fyrow" aria-label="Picked for you"></div></section>
   <section class="sec" id="reviews" hidden><div class="shrow"><h2 class="sh">What people are saying</h2><button class="btn sm alt" id="revshuf" hidden>Shuffle reviews</button></div><div class="revgrid" id="revgrid"></div></section>
   <div class="band"><section class="sec" id="moods"><h2 class="sh">Not sure what to watch? Start with your mood</h2><div class="moods" id="moodgrid"></div></section></div>
@@ -50,7 +50,7 @@
   <div class="sec"><div class="libhead"><div><h2 class="sh">My films</h2><p class="hint" id="libstats"></p></div>
       <div class="libacts"><button class="btn sm alt" id="exp">Export backup</button><button class="btn sm alt" id="imp">Import backup</button><input type="file" id="impfile" accept="application/json,.json" hidden></div></div>
     <p class="sharemsg" id="libmsg" role="status"></p>
-    <div class="tabs" role="group" aria-label="My films sections"><button id="tabWL" aria-selected="true">Watchlist</button><button id="tabDiary" aria-selected="false">Diary</button><button id="tabFY" aria-selected="false">For you</button></div>
+    <div class="tabs" role="group" aria-label="My films sections"><button id="tabWL" aria-selected="true">Watchlist</button><button id="tabDiary" aria-selected="false">Diary</button><button id="tabFY" aria-selected="false">For you</button><button id="tabStats" aria-selected="false">Stats</button></div>
     <div id="libbody"></div></div>
 </div>
 
@@ -70,6 +70,7 @@
 
 <script src="config.js"></script>
 <script src="config.local.js"></script>
+<script src="matching.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -38,11 +38,12 @@ const MOVIES = [
 ];
 
 /* ---------- QUESTIONS ---------- */
-const MOODS = {happy:"Happy",stressed:"Stressed out",curious:"Curious",heartbroken:"Heartbroken",bored:"Bored",adventurous:"Up for an adventure"};
+const MOODS = Matching.MOODS;
 const GENRES = ["Comedy","Drama","Sci-Fi","Thriller","Animation","Romance","Action","Fantasy","Mystery","Adventure"];
 const QUESTIONS = [
  {key:"mood",title:"How are you feeling right now?",opts:Object.entries(MOODS)},
  {key:"genres",multi:true,title:"Which genres do you like?",hint:"Pick up to three.",opts:GENRES.map(g=>[g,g])},
+ {key:"lang",title:"Which language?",hint:"Pick a language, or any.",opts:[["any","Any language"],["en","English"],["hi","Hindi"],["ml","Malayalam"],["ta","Tamil"]]},
  {key:"time",title:"How much time do you have?",opts:[["short","Under 105 minutes"],["mid","Up to about 2h15"],["any","As long as it takes"]]},
  {key:"tone",title:"What kind of movie do you want?",opts:[[1,"Keep it light"],[2,"A bit of both"],[3,"Hit me hard"]]}
 ];
@@ -56,9 +57,7 @@ const CONFIG = Object.assign({apiKey:"", proxy:"", region:"AE"}, window.REELMOOD
 const IMG = "https://image.tmdb.org/t/p/w342";
 const GID = {Comedy:35,Drama:18,"Sci-Fi":878,Thriller:53,Animation:16,Romance:10749,Action:28,Fantasy:14,Mystery:9648,Adventure:12,Family:10751,Horror:27,Crime:80,War:10752};
 const GNAME = Object.fromEntries(Object.entries(GID).map(([n,i])=>[i,n]));
-const MOOD_GENRES = {happy:["Comedy","Animation","Family","Adventure"],stressed:["Comedy","Animation","Family","Fantasy"],curious:["Mystery","Sci-Fi","Thriller","Drama"],heartbroken:["Drama","Romance","Animation"],bored:["Action","Thriller","Comedy","Adventure"],adventurous:["Adventure","Action","Fantasy","Sci-Fi"]};
-const LIGHT = ["Comedy","Animation","Family","Romance","Adventure","Fantasy"];
-const HEAVY = ["Thriller","Horror","Crime","Drama","Mystery","War"];
+const {MOOD_GENRES} = Matching;   // mood and tone rules live in matching.js
 const live = () => !!(CONFIG.proxy || CONFIG.apiKey) && !CONFIG.down;   // down = TMDB failed to load, so run on the built-in list
 const esc = s => String(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
@@ -78,13 +77,13 @@ async function tmdb(path, params={}){
 /* Turn a TMDB movie into the same shape as the built-in list, so score() works for both */
 function norm(x){
   const g = (x.genre_ids||[]).map(i=>GNAME[i]).filter(Boolean);
-  const mo = Object.keys(MOOD_GENRES).filter(k=>MOOD_GENRES[k].some(n=>g.includes(n)));
-  const l = g.filter(n=>LIGHT.includes(n)).length, h = g.filter(n=>HEAVY.includes(n)).length;
-  return {id:x.id,t:x.title,y:(x.release_date||"").slice(0,4),m:null,g,mo,tone:l>h?1:h>l?3:2,
-          r:Math.round(x.vote_average*10)/10,d:x.overview,poster:x.poster_path?IMG+x.poster_path:null,gi:x.genre_ids||[]};
+  const mo = Matching.moodsFor(g);
+  return {id:x.id,t:x.title,y:(x.release_date||"").slice(0,4),m:null,g,mo,tone:Matching.toneFor(g),
+          r:Math.round(x.vote_average*10)/10,d:x.overview,poster:x.poster_path?IMG+x.poster_path:null,gi:x.genre_ids||[],lang:x.original_language||null};
 }
 async function candidates(){
   const base = {sort_by:"vote_average.desc","vote_count.gte":2500,include_adult:false};
+  if (ans.lang && ans.lang!=="any"){ base.with_original_language = ans.lang; if (ans.lang!=="en") base["vote_count.gte"] = 150; }
   const cap = ans.time==="short"?105:ans.time==="mid"?135:null;
   if (cap) base["with_runtime.lte"] = cap;
   const ids = names => names.map(n=>GID[n]).join("|");
@@ -139,22 +138,9 @@ let step = 0, ans = {mood:null, genres:[], time:null, tone:null};
 const app = document.getElementById("app");
 const stepsEl = document.getElementById("steps");
 
-/* ---------- MATCHING ---------- */
-function score(mv){
-  let s = 0, why = [];
-  if (mv.mo.includes(ans.mood)){ s += 3; why.push("fits your "+MOODS[ans.mood].toLowerCase()+" mood"); }
-  const hit = mv.g.filter(g=>ans.genres.includes(g));
-  s += hit.length*2; if (hit.length) why.push("matches "+hit.join(" and "));
-  const diff = Math.abs(mv.tone-ans.tone); s += diff===0?2:diff===1?1:0;
-  const cap = ans.time==="short"?105:ans.time==="mid"?135:999;
-  if (mv.m && mv.m>cap) s -= 4; else if (ans.time!=="any") why.push("fits your time");
-  return {s, why};
-}
-function recommend(pool){
-  const max = 3 + ans.genres.length*2 + 2;
-  return pool.map(mv=>{const {s,why}=score(mv);return {mv,s,why,pct:Math.max(5,Math.min(99,Math.round(s/max*100)))}})
-    .sort((a,b)=>b.s-a.s||b.mv.r-a.mv.r).slice(0,6);
-}
+/* ---------- MATCHING ----------  (the scoring rules are in matching.js and covered by tests) */
+const score = mv => Matching.scoreMovie(mv, ans);
+const recommend = pool => Matching.rankMovies(pool, ans);
 
 /* ---------- RENDER ---------- */
 function dots(){ stepsEl.innerHTML = QUESTIONS.map((_,i)=>`<b class="${i<=step?"on":""}"></b>`).join(""); }
@@ -194,7 +180,7 @@ function loading(){
 async function advance(){
   step++;
   if (step < QUESTIONS.length) return renderQuestion();
-  if (!live()) return renderResults(recommend(MOVIES),false);
+  if (!live()) return renderFallbackResults();
   loading();
   try{
     const list = recommend(await candidates());
@@ -202,7 +188,7 @@ async function advance(){
     await enrich(list);
     renderResults(list,false);
   }catch(e){
-    renderResults(recommend(MOVIES),false,"Couldn’t reach TMDB, so these picks come from the built-in list.");
+    renderFallbackResults("Couldn’t reach TMDB, so these picks come from the built-in list.");
   }
 }
 async function surprise(){
@@ -226,7 +212,7 @@ function ticket({mv,why,pct}){
   const m = mini(mv);
   const hue = (mv.t.length*47 + Number(mv.y)) % 360;
   const ini = mv.t.replace(/[^A-Za-z0-9 ]/g,"").split(" ").filter(w=>w.length>2||/\d/.test(w)).slice(0,2).map(w=>w[0]).join("").toUpperCase() || mv.t[0];
-  const meta = [mv.y, mv.m?fmt(mv.m):null, mv.g.join(", "), "★ "+mv.r].filter(Boolean).join(" · ");
+  const meta = [mv.y, mv.m?fmt(mv.m):null, langTag(mv), mv.g.join(", "), "★ "+mv.r].filter(Boolean).join(" · ");
   const links = [mv.trailer?`<a href="${mv.trailer}" target="_blank" rel="noopener">Watch trailer</a>`:"",
                  mv.prov&&mv.prov.link?`<a href="${mv.prov.link}" target="_blank" rel="noopener">All watch options</a>`:""].filter(Boolean).join("");
   return `<article class="ticket">
@@ -308,8 +294,7 @@ function renderRow(list){
 }
 function fallbackHome(){
   $("#hero").classList.remove("loading");
-  const top = shuffle([...MOVIES].sort((a,b)=>b.r-a.r).slice(0,22)).slice(0,14);
-  $("#scroller").innerHTML = top.map((m,i)=>cardHTML(m,`data-i="${MOVIES.indexOf(m)}"`)).join("");
+  loadPopular();
 }
 $("#scroller").onclick = e => {
   const c = e.target.closest(".card"); if (!c) return;
@@ -365,7 +350,8 @@ async function initHome(){
   try{
     const [p1, p2, p3, trend, top] = await Promise.all([tmdb("/movie/popular",{page:1}), tmdb("/movie/popular",{page:2}), tmdb("/movie/popular",{page:3}), tmdb("/trending/movie/week"), tmdb("/movie/top_rated",{page:1+Math.floor(Math.random()*5)})]);
     const pop = {results:[...p1.results,...p2.results,...p3.results]};   // 60 popular films to sample from
-    popAll = pop.results; sampleRow(popAll); renderHero(trend.results[0]); renderFan(trend.results);
+    popAll = pop.results; if (popLang==="any" && popGenre==="All") sampleRow(popAll); else loadPopular();   // honour a remembered language
+    renderHero(trend.results[0]); renderFan(trend.results);
     /* Many new movies have no reviews yet, so also look at top-rated ones */
     const pool = [...pop.results, ...top.results].filter((m,i,a)=>a.findIndex(n=>n.id===m.id)===i);
     loadReviews(pool); loadForYou();
@@ -375,7 +361,7 @@ async function initHome(){
 /* Detail modal */
 function modalHTML(mv, reviews){
   const m = mini(mv);
-  const metaText = [mv.y, mv.m?fmt(mv.m):null, mv.g.join(", "), "★ "+mv.r].filter(Boolean).join(" · ");
+  const metaText = [mv.y, mv.m?fmt(mv.m):null, langTag(mv), mv.g.join(", "), "★ "+mv.r].filter(Boolean).join(" · ");
   const pl = p => `<button class="plink" type="button" data-pid="${p.id}">${esc(p.name)}</button>`;
   const crew = [mv.dirs&&mv.dirs.length?`<span>Directed by ${mv.dirs.slice(0,2).map(pl).join(", ")}</span>`:"", mv.top&&mv.top.length?`<span>Starring ${mv.top.map(pl).join(", ")}</span>`:""].join("");
   const rv = (reviews||[]).map(x=>`<blockquote><p>${esc(clip(x.content,380))}</p><footer>${esc(x.author)}${x.author_details&&x.author_details.rating?` · ★ ${x.author_details.rating}/10`:""}</footer></blockquote>`).join("");
@@ -497,8 +483,10 @@ function renderLib(){
   $("#tabWL").setAttribute("aria-selected", libTab==="wl");
   $("#tabDiary").setAttribute("aria-selected", libTab==="diary");
   $("#tabFY").setAttribute("aria-selected", libTab==="fy");
+  $("#tabStats").setAttribute("aria-selected", libTab==="stats");
   const L = $("#libbody");
   if (libTab==="fy"){ renderFY(L); return; }
+  if (libTab==="stats"){ renderStats(L); return; }
   if (libTab==="wl"){
     DB.watchlist.forEach(m=>REG[m.k]=m);
     L.innerHTML = DB.watchlist.length
@@ -767,24 +755,31 @@ function sampleRow(pool){
 }
 $("#popshuf").onclick = () => {
   if (!live()) return loadPopular();
-  const pool = popGenre==="All" ? popAll : genreCache[popGenre];
+  const pool = popGenre==="All" && popLang==="any" ? popAll : genreCache[popGenre+"|"+popLang];
   if (pool && pool.length) sampleRow(pool);
 };
 async function loadPopular(){
-  const g = popGenre, seq = ++pseq, sc = $("#scroller");
+  const g = popGenre, L = popLang, seq = ++pseq, sc = $("#scroller");
   sc.scrollLeft = 0;
   if (!live()){
-    const list = shuffle(MOVIES.filter(m=>g==="All"||m.g.includes(g)).sort((a,b)=>b.r-a.r).slice(0,22)).slice(0,14);
-    sc.innerHTML = list.length ? list.map(m=>cardHTML(m,`data-i="${MOVIES.indexOf(m)}"`)).join("") : '<p class="empty">No movies for this genre yet.</p>';
+    const list = shuffle(MOVIES.filter(m=>(g==="All"||m.g.includes(g)) && (L==="any"||(LANG_OF[m.t]||"en")===L)).sort((a,b)=>b.r-a.r).slice(0,22)).slice(0,14);
+    sc.innerHTML = list.length ? list.map(m=>cardHTML(m,`data-i="${MOVIES.indexOf(m)}"`)).join("") : '<p class="empty">No built-in films for this combination. Connect TMDB for more.</p>';
     return;
   }
-  if (g==="All"){ if (popAll.length) sampleRow(popAll); return; }
+  if (g==="All" && L==="any"){ if (popAll.length) sampleRow(popAll); return; }
   sc.innerHTML = SKEL_CARDS;
+  const key = g+"|"+L;
   try{
-    if (!genreCache[g]) genreCache[g] = (await Promise.all([1,2,3].map(pg=>tmdb("/discover/movie",{with_genres:GID[g],sort_by:"popularity.desc","vote_count.gte":300,include_adult:false,page:pg})))).flatMap(r=>r.results);
-    if (seq !== pseq) return;                             // user already clicked another pill
-    sampleRow(genreCache[g]);
-  }catch(e){ if (seq === pseq) sc.innerHTML = '<p class="empty">Couldn’t load this genre. Try another.</p>'; }
+    if (!genreCache[key]){
+      const base = {sort_by:"popularity.desc","vote_count.gte":L==="any"||L==="en"?300:30,include_adult:false};
+      if (g!=="All") base.with_genres = GID[g];
+      if (L!=="any") base.with_original_language = L;
+      genreCache[key] = (await Promise.all([1,2,3].map(pg=>tmdb("/discover/movie",{...base,page:pg})))).flatMap(r=>r.results);
+    }
+    if (seq !== pseq) return;                             // user already changed the filter
+    if (!genreCache[key].length){ sc.innerHTML = '<p class="empty">No films found for this combination. Try another.</p>'; return; }
+    sampleRow(genreCache[key]);
+  }catch(e){ if (seq === pseq) sc.innerHTML = '<p class="empty">Couldn’t load these films. Try another filter.</p>'; }
 }
 
 /* ---------- PICKED FOR YOU (based on your diary) ---------- */
@@ -962,5 +957,69 @@ $("#mbody").addEventListener("click", e => {
   if (e.target.closest("[data-more]") && personState){ personState.shown += 48; renderFilms(); return; }
   if (e.target.closest("[data-bio]") && personState){ $("#bio").textContent = personState.bio; e.target.closest("[data-bio]").remove(); }
 });
+
+/* ---------- LANGUAGE ---------- */
+const LANG_NAMES = {en:"English",hi:"Hindi",ml:"Malayalam",ta:"Tamil",te:"Telugu",kn:"Kannada",ja:"Japanese",ko:"Korean",fr:"French",es:"Spanish",de:"German",it:"Italian",zh:"Chinese"};
+/* Original language of the built-in films (anything not listed is English) */
+const LANG_OF = {"Drishyam":"ml","Kumbalangi Nights":"ml","3 Idiots":"hi","Spirited Away":"ja","Your Name":"ja","My Neighbor Totoro":"ja","Parasite":"ko","Amélie":"fr"};
+const langTag = mv => { const c = mv.lang || LANG_OF[mv.t]; return c && c!=="en" ? (LANG_NAMES[c] || c.toUpperCase()) : null; };
+function renderFallbackResults(note){
+  const lang = ans.lang && ans.lang!=="any" ? ans.lang : null;
+  const pool = lang ? MOVIES.filter(m=>(LANG_OF[m.t]||"en")===lang) : MOVIES;
+  renderResults(recommend(pool.length ? pool : MOVIES), false, note || (pool.length ? "" : "No built-in films in that language, so these picks come from the full list. Connect TMDB for more."));
+}
+let popLang = "any";
+try { const v = localStorage.getItem("reelmood.lang"); if (["any","en","hi","ml","ta"].includes(v)) popLang = v; } catch(e){}
+$("#langSel").value = popLang;
+$("#langSel").onchange = e => {
+  popLang = e.target.value;
+  try { localStorage.setItem("reelmood.lang", popLang); } catch(_){}
+  loadPopular();
+};
+
+/* ---------- DIARY STATS ---------- */
+const GENRE_NAMES = {28:"Action",12:"Adventure",16:"Animation",35:"Comedy",80:"Crime",99:"Documentary",18:"Drama",10751:"Family",14:"Fantasy",36:"History",27:"Horror",10402:"Music",9648:"Mystery",10749:"Romance",878:"Sci-Fi",10770:"TV Movie",53:"Thriller",10752:"War",37:"Western"};
+let statsYear = "all";
+const monthLabel = d => d.toLocaleDateString("en-GB",{month:"short"});
+async function renderStats(L){
+  if (!DB.logs.length){ L.innerHTML = '<p class="empty">Log a few films in your diary to see your stats here.</p>'; return; }
+  if (live()) await ensureGI(DB.logs.filter(l=>l.id));            // fetch any missing genres once
+  if (libTab !== "stats") return;
+  const years = [...new Set(DB.logs.map(l=>l.date.slice(0,4)))].sort().reverse();
+  if (statsYear!=="all" && !years.includes(statsYear)) statsYear = "all";
+  const logs = DB.logs.filter(l=>statsYear==="all" || l.date.startsWith(statsYear));
+  const rated = logs.filter(l=>l.rating), avg = rated.length ? (rated.reduce((a,l)=>a+l.rating,0)/rated.length).toFixed(1) : "–";
+  const reviews = logs.filter(l=>l.review).length;
+  /* months to chart: the chosen year, or the last 12 months */
+  const now = new Date(), months = [];
+  if (statsYear==="all") for (let i=11;i>=0;i--){ const d = new Date(now.getFullYear(), now.getMonth()-i, 1); months.push({key:d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"), label:monthLabel(d)}); }
+  else for (let m=1;m<=12;m++) months.push({key:statsYear+"-"+String(m).padStart(2,"0"), label:monthLabel(new Date(+statsYear,m-1,1))});
+  const counts = months.map(m=>({...m, n:logs.filter(l=>l.date.startsWith(m.key)).length}));
+  const maxN = Math.max(1, ...counts.map(c=>c.n));
+  const perMonth = {}; logs.forEach(l=>{ const k = l.date.slice(0,7); perMonth[k] = (perMonth[k]||0)+1; });
+  const busy = Object.entries(perMonth).sort((a,b)=>b[1]-a[1]||b[0].localeCompare(a[0]))[0];
+  const busyTxt = busy ? new Date(busy[0]+"-01T00:00:00").toLocaleDateString("en-GB",{month:"short",year:"numeric"})+" ("+busy[1]+")" : "–";
+  const hist = [5,4,3,2,1].map(n=>[n, rated.filter(l=>l.rating===n).length]), maxH = Math.max(1, ...hist.map(h=>h[1]));
+  const gc = {}; logs.forEach(l=>(l.gi||[]).forEach(id=>{ const n = GENRE_NAMES[id]; if (n) gc[n] = (gc[n]||0)+1; }));
+  const topG = Object.entries(gc).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,6), maxG = Math.max(1, ...topG.map(g=>g[1]));
+  const seen = new Set(), best = [];
+  logs.filter(l=>l.rating===5).forEach(l=>{ if (!seen.has(l.k) && best.length<8){ seen.add(l.k); REG[l.k] = l; best.push(l); } });
+  const row = (label,n,max) => `<div class="brow"><span class="bl">${label}</span><span class="bt"><i style="width:${Math.round(n/max*100)}%"></i></span><span class="bn">${n}</span></div>`;
+  L.innerHTML = `<div class="statbar"><label>Period <select id="statsYear"><option value="all">All time</option>${years.map(y=>`<option value="${y}"${y===statsYear?" selected":""}>${y}</option>`).join("")}</select></label></div>
+    ${logs.length ? `<div class="statcards">
+      <div><b>${logs.length}</b><span>film${logs.length===1?"":"s"} logged</span></div>
+      <div><b>★ ${avg}</b><span>average rating</span></div>
+      <div><b>${reviews}</b><span>review${reviews===1?"":"s"} written</span></div>
+      <div><b>${busyTxt}</b><span>busiest month</span></div></div>
+    <div class="statgrid">
+      <section class="sbox"><h4>Your ratings</h4>${hist.map(([n,c])=>row("★".repeat(n),c,maxH)).join("")}</section>
+      <section class="sbox"><h4>Top genres</h4>${topG.length?topG.map(([n,c])=>row(esc(n),c,maxG)).join(""):'<p class="empty">Genres appear once your films have loaded their details.</p>'}</section>
+      <section class="sbox wide"><h4>Films per month${statsYear==="all"?" (last 12 months)":" in "+statsYear}</h4>
+        <div class="mcols" role="img" aria-label="Films logged per month: ${counts.map(c=>c.label+" "+c.n).join(", ")}">${counts.map(c=>`<div class="mc" title="${c.label}: ${c.n}"><div class="col"><span class="mv">${c.n||""}</span><i style="height:${Math.round(c.n/maxN*100)}%"></i></div><small>${c.label}</small></div>`).join("")}</div></section>
+      <section class="sbox wide"><h4>Your 5-star films</h4>${best.length?`<div class="chips">${best.map(l=>`<button class="gp" type="button" data-k="${esc(l.k)}">${esc(l.t)}${l.y?` <small>${esc(l.y)}</small>`:""}</button>`).join("")}</div>`:'<p class="empty">No 5-star films yet.</p>'}</section>
+    </div>` : '<p class="empty">No films logged in this period.</p>'}`;
+}
+$("#libbody").addEventListener("change", e => { if (e.target.id==="statsYear"){ statsYear = e.target.value; renderLib(); } });
+$("#tabStats").onclick = () => { libTab = "stats"; renderLib(); };
 
 initHome();
