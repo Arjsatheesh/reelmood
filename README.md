@@ -8,7 +8,8 @@
 
 ## Features
 
-- **Mood quiz:** mood, up to three genres, time available and tone, scored against live TMDB data.
+- **Mood quiz:** mood, genre, language, time available and tone, each answered with a single tap, scored against live TMDB data.
+- **Language filter:** English, Hindi, Malayalam or Tamil, in the quiz and on the popular row (your choice is remembered).
 - **Where to watch:** streaming, rental and purchase options with logos, switchable between UAE, India, US and UK.
 - **Landing page:** trending hero with a poster fan, a popular-movies row with genre filters and a shuffle button, and review snippets from TMDB users.
 - **Search:** debounced live search with keyboard navigation (arrow keys, Enter, Esc) and a clear button.
@@ -16,9 +17,10 @@
 - **Watchlist, reviews and diary:** rate and review films, log them by date, undo any change from a toast. Stored in the browser with `localStorage`.
 - **Cast, crew and filmography:** a Cast & crew tab in every movie popup. Click any actor, director or writer to see their biography and full filmography with posters, filterable by role (acting, directing, writing...) and sortable by newest or most popular. A Back button retraces your steps.
 - **Personalised picks:** a "Picked for you" row built from the films you rate 4+ in your diary, using TMDB recommendations plus your genre tastes, skipping films you have already logged or saved. Worked out in the browser.
+- **Diary stats:** average rating, ratings chart, top genres, films per month and your 5-star films, for all time or any single year.
 - **Backup:** export and import your diary and watchlist as a JSON file.
 - **Share picks:** native share sheet on phones, clipboard copy on desktop.
-- **Works offline-safe:** if TMDB can't be reached, the app falls back to a built-in list of 33 films.
+- **Works offline-safe:** if TMDB can't be reached, the app falls back to a built-in list of 54 films.
 - **Accessible and responsive:** keyboard support, ARIA roles, reduced-motion support, mobile bottom bar, skeleton loaders.
 
 ## How the matching works
@@ -32,7 +34,9 @@ Each film gets a score from your answers (`score()` in `app.js`):
 | Tone matches (light / mixed / intense) | +2 (or +1 if one step off) |
 | Longer than your time limit | -4 |
 
-The top six scores are shown, ties broken by rating. The percentage is the score divided by the best possible score for your answers.
+The top six scores are shown, ties broken by rating. The percentage is the score divided by the best possible score for your answers. Language is a hard filter applied in the TMDB query, not a score.
+
+These rules live in `matching.js` as pure functions and are covered by unit tests.
 
 ## Tech
 
@@ -43,7 +47,10 @@ Vanilla HTML, CSS and JavaScript (no framework, no build step) · [TMDB API](htt
 ```
 index.html        page markup
 style.css         all styles
-app.js            all logic (quiz, TMDB calls, search, watchlist, diary)
+matching.js       scoring rules (pure functions, unit-tested)
+app.js            the app (quiz, TMDB calls, search, watchlist, diary, stats)
+tests/            unit tests for matching.js
+package.json      defines `npm test`
 config.js         public settings (proxy URL, default region)
 config.local.js   your private TMDB key for local testing (git-ignored)
 worker/           Cloudflare Worker that hides the TMDB key
@@ -63,6 +70,14 @@ worker/           Cloudflare Worker that hides the TMDB key
 
 Without a key the app still runs on the built-in list.
 
+## Run the tests
+
+Needs Node 18 or newer. No packages to install.
+
+```bash
+npm test
+```
+
 ## Deploy safely (hide the API key)
 
 A key in a public website's code can be copied by anyone, so the live site calls a small Cloudflare Worker that adds the key on the server.
@@ -81,4 +96,4 @@ Movie data, posters and reviews from [TMDB](https://www.themoviedb.org). Streami
 
 ## Ideas for next
 
-Group mode (find films that suit everyone), a stats page for the diary, custom lists, an installable PWA, and unit tests for `score()`.
+Group mode (find films that suit everyone), custom lists, an installable PWA, and cloud sync for the diary.

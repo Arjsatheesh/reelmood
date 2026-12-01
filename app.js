@@ -63,7 +63,7 @@ const MOODS = Matching.MOODS;
 const GENRES = ["Comedy","Drama","Sci-Fi","Thriller","Animation","Romance","Action","Fantasy","Mystery","Adventure"];
 const QUESTIONS = [
  {key:"mood",title:"How are you feeling right now?",opts:Object.entries(MOODS)},
- {key:"genres",multi:true,title:"Which genres do you like?",hint:"Pick up to three.",opts:GENRES.map(g=>[g,g])},
+ {key:"genres",title:"What do you feel like watching?",opts:[["any","Any genre"],...GENRES.map(g=>[g,g])]},
  {key:"lang",title:"Which language?",hint:"Pick a language, or any.",opts:[["any","Any language"],["en","English"],["hi","Hindi"],["ml","Malayalam"],["ta","Tamil"]]},
  {key:"time",title:"How much time do you have?",opts:[["short","Under 105 minutes"],["mid","Up to about 2h15"],["any","As long as it takes"]]},
  {key:"tone",title:"What kind of movie do you want?",opts:[[1,"Keep it light"],[2,"A bit of both"],[3,"Hit me hard"]]}
@@ -194,7 +194,7 @@ function renderQuestion(){
     <h2 class="q" tabindex="-1" id="focus">${q.title}</h2>
     <p class="hint">${q.hint||"&nbsp;"}</p>
     <div class="opts" role="group" aria-labelledby="focus">
-      ${q.opts.map(([v,l])=>`<button class="opt" data-v="${v}" aria-pressed="${q.multi?ans.genres.includes(v):ans[q.key]==v}">${l}</button>`).join("")}
+      ${q.opts.map(([v,l])=>`<button class="opt" data-v="${v}" aria-pressed="${q.multi?ans.genres.includes(v):q.key==="genres"?ans.genres[0]===v:ans[q.key]==v}">${l}</button>`).join("")}
     </div>
     ${q.multi?`<div class="row"><button class="btn" id="next">Continue</button></div>`:""}
     ${step>0?`<button class="back" id="back">Back</button>`:""}`;
@@ -210,7 +210,8 @@ function pick(q,v){
     renderQuestion();
     app.querySelector(`[data-v="${v}"]`).focus();
   } else {
-    ans[q.key] = (q.key==="tone")?Number(v):v;
+    if (q.key==="genres") ans.genres = v==="any" ? [] : [v];     // one tap, then straight to the next question
+    else ans[q.key] = (q.key==="tone")?Number(v):v;
     advance();
   }
 }
