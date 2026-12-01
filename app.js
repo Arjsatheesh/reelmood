@@ -34,7 +34,28 @@ const MOVIES = [
  {t:"Dune",y:2021,m:155,g:["Sci-Fi","Adventure","Action"],mo:["adventurous","curious"],tone:2,r:8.0,d:"A young heir is dropped into a deadly fight over a desert planet."},
  {t:"Drishyam",y:2013,m:160,g:["Thriller","Drama","Mystery"],mo:["curious","bored"],tone:2,r:8.2,d:"An ordinary family man outwits the police to protect his family."},
  {t:"3 Idiots",y:2009,m:170,g:["Comedy","Drama"],mo:["stressed","happy"],tone:1,r:8.4,d:"Three engineering students learn to follow what they actually love."},
- {t:"Kumbalangi Nights",y:2019,m:135,g:["Drama","Comedy"],mo:["heartbroken","happy"],tone:2,r:8.4,d:"Four estranged brothers learn to become a family again."}
+ {t:"Kumbalangi Nights",y:2019,m:135,g:["Drama","Comedy"],mo:["heartbroken","happy"],tone:2,r:8.4,d:"Four estranged brothers learn to become a family again."},
+ {t:"Premam",y:2015,m:156,g:["Romance", "Comedy", "Drama"],mo:["happy", "heartbroken"],tone:1,r:8.1,d:"A young man falls in love three times, at school, at college and later in life."},
+ {t:"Bangalore Days",y:2014,m:170,g:["Comedy", "Drama", "Romance"],mo:["happy", "adventurous"],tone:1,r:8.3,d:"Three cousins move to Bangalore and chase their own versions of happiness."},
+ {t:"Drishyam 2",y:2021,m:152,g:["Thriller", "Drama", "Mystery"],mo:["curious", "bored"],tone:3,r:8.3,d:"Years later, a new investigation threatens the family and the secret it hid."},
+ {t:"Lucifer",y:2019,m:175,g:["Action", "Thriller", "Drama"],mo:["adventurous", "bored"],tone:3,r:7.3,d:"After a chief minister's death, a quiet loyalist steps into a fight for power."},
+ {t:"Angamaly Diaries",y:2017,m:128,g:["Action", "Drama", "Thriller"],mo:["adventurous", "bored"],tone:3,r:7.5,d:"A young man rises through the pork-trade gangs of a small Kerala town."},
+ {t:"Maheshinte Prathikaaram",y:2016,m:130,g:["Comedy", "Drama"],mo:["happy", "stressed"],tone:1,r:8.0,d:"A small-town photographer vows not to wear slippers until he gets revenge."},
+ {t:"Jallikattu",y:2019,m:91,g:["Thriller", "Drama", "Adventure"],mo:["adventurous", "bored"],tone:3,r:7.2,d:"A runaway buffalo sends a whole village into chaos."},
+ {t:"Minnal Murali",y:2021,m:159,g:["Action", "Fantasy", "Comedy"],mo:["happy", "adventurous"],tone:1,r:7.8,d:"A village tailor gets superpowers after being struck by lightning."},
+ {t:"Manjummel Boys",y:2024,m:135,g:["Thriller", "Adventure", "Drama"],mo:["adventurous", "curious"],tone:3,r:8.2,d:"Friends on a trip to Kodaikanal try to rescue one of their own from a deep cave."},
+ {t:"Aavesham",y:2024,m:158,g:["Action", "Comedy"],mo:["happy", "bored"],tone:1,r:7.7,d:"Three students team up with a local gangster to stand up to their seniors."},
+ {t:"Dangal",y:2016,m:161,g:["Drama", "Action"],mo:["happy", "adventurous"],tone:2,r:8.3,d:"A former wrestler trains his daughters to become world-class champions."},
+ {t:"Zindagi Na Milegi Dobara",y:2011,m:155,g:["Comedy", "Drama", "Adventure"],mo:["happy", "adventurous"],tone:1,r:8.2,d:"Three friends on a bachelor trip across Spain face their fears and each other."},
+ {t:"Andhadhun",y:2018,m:139,g:["Thriller", "Comedy", "Mystery"],mo:["curious", "bored"],tone:2,r:8.2,d:"A pianist pretending to be blind is pulled into a murder."},
+ {t:"Taare Zameen Par",y:2007,m:165,g:["Drama", "Family"],mo:["heartbroken", "stressed"],tone:2,r:8.3,d:"A teacher helps a struggling young boy discover what is holding him back."},
+ {t:"Queen",y:2013,m:146,g:["Comedy", "Drama", "Adventure"],mo:["happy", "stressed", "adventurous"],tone:1,r:8.1,d:"After her wedding is cancelled, a young woman takes her honeymoon trip alone."},
+ {t:"Kaithi",y:2019,m:145,g:["Action", "Thriller"],mo:["adventurous", "bored"],tone:3,r:8.4,d:"A freed prisoner races through one night to reach his daughter."},
+ {t:"Vikram",y:2022,m:174,g:["Action", "Thriller"],mo:["adventurous", "bored"],tone:3,r:8.3,d:"A special agent hunts the group behind a string of masked killings."},
+ {t:"96",y:2018,m:158,g:["Romance", "Drama"],mo:["heartbroken"],tone:2,r:8.5,d:"Two school friends meet again at a reunion after many years."},
+ {t:"Super Deluxe",y:2019,m:176,g:["Comedy", "Drama", "Thriller"],mo:["curious"],tone:2,r:8.4,d:"The lives of several strangers collide in one chaotic day."},
+ {t:"Jai Bhim",y:2021,m:164,g:["Drama", "Thriller"],mo:["curious", "heartbroken"],tone:3,r:8.7,d:"A lawyer fights for justice for a tribal family after a custody death."},
+ {t:"Pariyerum Perumal",y:2018,m:154,g:["Drama"],mo:["heartbroken", "curious"],tone:3,r:8.6,d:"A law student faces caste prejudice at his college."}
 ];
 
 /* ---------- QUESTIONS ---------- */
@@ -81,21 +102,41 @@ function norm(x){
   return {id:x.id,t:x.title,y:(x.release_date||"").slice(0,4),m:null,g,mo,tone:Matching.toneFor(g),
           r:Math.round(x.vote_average*10)/10,d:x.overview,poster:x.poster_path?IMG+x.poster_path:null,gi:x.genre_ids||[],lang:x.original_language||null};
 }
+/* Find candidate films. If the strict search finds too few, loosen it step by step and say so. */
 async function candidates(){
-  const base = {sort_by:"vote_average.desc","vote_count.gte":2500,include_adult:false};
-  if (ans.lang && ans.lang!=="any"){ base.with_original_language = ans.lang; if (ans.lang!=="en") base["vote_count.gte"] = 150; }
+  const lang = ans.lang && ans.lang!=="any" ? ans.lang : null;
   const cap = ans.time==="short"?105:ans.time==="mid"?135:null;
-  if (cap) base["with_runtime.lte"] = cap;
   const ids = names => names.map(n=>GID[n]).join("|");
   const mine = ans.genres.length ? ans.genres : MOOD_GENRES[ans.mood];
-  const pages = await Promise.all([
-    tmdb("/discover/movie",{...base,with_genres:ids(mine),page:1}),
-    tmdb("/discover/movie",{...base,with_genres:ids(mine),page:2}),
-    tmdb("/discover/movie",{...base,with_genres:ids(MOOD_GENRES[ans.mood])})
-  ]);
-  const seen = new Map();
-  pages.flatMap(p=>p.results).forEach(x=>seen.set(x.id,norm(x)));
-  return [...seen.values()];
+  const votes = lang ? (lang==="en"?2500:50) : 2500;       // regional films have fewer votes on TMDB
+  const run = async o => {
+    const base = {sort_by:o.sort||"vote_average.desc","vote_count.gte":o.votes,include_adult:false};
+    if (lang) base.with_original_language = lang;
+    if (o.cap) base["with_runtime.lte"] = o.cap;
+    const calls = o.genres
+      ? [{...base,with_genres:ids(mine),page:1}, {...base,with_genres:ids(mine),page:2}, {...base,with_genres:ids(MOOD_GENRES[ans.mood])}]
+      : [{...base,page:1}, {...base,page:2}];
+    const pages = await Promise.all(calls.map(p=>tmdb("/discover/movie",p)));
+    const seen = new Map();
+    pages.flatMap(p=>p.results).forEach(x=>seen.set(x.id,norm(x)));
+    return [...seen.values()];
+  };
+  const steps = [
+    {o:{votes,cap,genres:true}, note:""},
+    {o:{votes,cap:null,genres:true}, note:"Few films fit your time limit, so some picks are longer than you asked for.", needsCap:true},
+    {o:{votes:lang?Math.min(votes,50):500,cap:null,genres:false}, note:lang?"Few films matched all your answers in that language, so these are the best-rated films in it."
+                                                                        :"Few films matched all your answers, so these are the best-rated films overall."},
+    /* last resort for regional languages: accept films with very few votes, most popular first */
+    {o:{votes:5,cap:null,genres:false,sort:"popularity.desc"}, note:"TMDB has few films in that language, so these are the most popular ones it lists.", onlyLang:true}
+  ];
+  let pool = [], note = "";
+  for (const st of steps){
+    if (st.needsCap && !cap) continue;                      // nothing to relax if there was no time limit
+    if (st.onlyLang && !lang) continue;
+    pool = await run(st.o); note = st.note;
+    if (pool.length >= 4) break;
+  }
+  return {pool, note};
 }
 /* Where to watch: turn TMDB/JustWatch provider data into logos grouped by Stream, Rent, Buy */
 const LOGO = "https://image.tmdb.org/t/p/w92";
@@ -183,12 +224,15 @@ async function advance(){
   if (!live()) return renderFallbackResults();
   loading();
   try{
-    const list = recommend(await candidates());
+    const {pool, note} = await candidates();
+    const list = recommend(pool);
     if (!list.length) throw new Error("empty");
     await enrich(list);
-    renderResults(list,false);
+    renderResults(list,false,note);
   }catch(e){
-    renderFallbackResults("Couldn’t reach TMDB, so these picks come from the built-in list.");
+    renderFallbackResults(e.message==="empty"
+      ? "TMDB had no films for that combination, so these picks come from the built-in list."
+      : `Couldn’t reach TMDB (${e.message}), so these picks come from the built-in list. ${errHint(e.message)}`);
   }
 }
 async function surprise(){
@@ -334,12 +378,15 @@ async function loadReviews(list){
 }
 $("#revgrid").onclick = e => { const b = e.target.closest("button"); if (b) openModal(b.dataset.id); };
 $("#revshuf").onclick = renderReviews;
-function showNotice(err){
-  const msg = String((err && err.message) || ""), el = $("#notice");
-  const hint = /401/.test(msg) ? "Your TMDB API key looks invalid or was deactivated. Use a valid key."
+function errHint(msg){
+  return /401/.test(msg) ? "Your TMDB API key looks invalid or was deactivated. Use a valid key."
     : /403/.test(msg) ? "The Worker is blocking this website. Check ALLOWED_ORIGINS in Cloudflare."
     : /Failed to fetch|NetworkError|Load failed/i.test(msg) ? "Check your internet connection, and the Worker address if you use one."
     : "";
+}
+function showNotice(err){
+  const msg = String((err && err.message) || ""), el = $("#notice");
+  const hint = errHint(msg);
   el.textContent = err ? `Couldn’t load live data from TMDB (${msg||"unknown error"}), so you’re seeing the built-in list with limited details. ${hint}`
                        : "No TMDB key is set, so you’re seeing the built-in list with limited details. Add a key to config.local.js (or a Worker URL to config.js).";
   el.hidden = false;
@@ -961,7 +1008,7 @@ $("#mbody").addEventListener("click", e => {
 /* ---------- LANGUAGE ---------- */
 const LANG_NAMES = {en:"English",hi:"Hindi",ml:"Malayalam",ta:"Tamil",te:"Telugu",kn:"Kannada",ja:"Japanese",ko:"Korean",fr:"French",es:"Spanish",de:"German",it:"Italian",zh:"Chinese"};
 /* Original language of the built-in films (anything not listed is English) */
-const LANG_OF = {"Drishyam":"ml","Kumbalangi Nights":"ml","3 Idiots":"hi","Spirited Away":"ja","Your Name":"ja","My Neighbor Totoro":"ja","Parasite":"ko","Amélie":"fr"};
+const LANG_OF = {"Drishyam":"ml","Kumbalangi Nights":"ml","Premam":"ml","Bangalore Days":"ml","Drishyam 2":"ml","Lucifer":"ml","Angamaly Diaries":"ml","Maheshinte Prathikaaram":"ml","Jallikattu":"ml","Minnal Murali":"ml","Manjummel Boys":"ml","Aavesham":"ml","3 Idiots":"hi","Dangal":"hi","Zindagi Na Milegi Dobara":"hi","Andhadhun":"hi","Taare Zameen Par":"hi","Queen":"hi","Kaithi":"ta","Vikram":"ta","96":"ta","Super Deluxe":"ta","Jai Bhim":"ta","Pariyerum Perumal":"ta","Spirited Away":"ja","Your Name":"ja","My Neighbor Totoro":"ja","Parasite":"ko","Amélie":"fr"};
 const langTag = mv => { const c = mv.lang || LANG_OF[mv.t]; return c && c!=="en" ? (LANG_NAMES[c] || c.toUpperCase()) : null; };
 function renderFallbackResults(note){
   const lang = ans.lang && ans.lang!=="any" ? ans.lang : null;
