@@ -4,59 +4,197 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Reelmood: movies for how you feel</title>
-<meta name="theme-color" content="#0b0909">
+<meta name="theme-color" content="#141414">
 <meta property="og:title" content="Reelmood: movies for how you feel">
-<meta property="og:description" content="Answer four quick questions about your mood and get movie picks that fit, with where to watch them.">
+<meta property="og:description" content="Answer quick questions about your mood and get curated film picks with streaming links.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🎬%3C/text%3E%3C/svg%3E">
-<meta name="description" content="Answer four quick questions about your mood and get movie picks that fit.">
+<meta name="description" content="Answer quick questions about your mood and get curated film picks.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=DM+Sans:wght@400;500;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <nav class="nav" id="nav">
-  <button class="logo" id="logoHome" aria-label="Reelmood home">Reel<i>mood</i></button>
+  <button class="logo" id="logoHome" aria-label="Reelmood home">
+    <span class="monogram" aria-hidden="true">R•M</span>
+    <span class="wordmark">Reel<i>mood</i></span>
+  </button>
   <div class="search">
-    <input id="q" type="search" placeholder="Search any movie…" aria-label="Search movies" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="sres" aria-autocomplete="list">
+    <input id="q" type="search" placeholder="Search any film…" aria-label="Search movies" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="sres" aria-autocomplete="list">
     <button class="qx" id="qclear" type="button" aria-label="Clear search" hidden>×</button>
     <div id="sres" role="listbox" aria-label="Search results" hidden></div>
   </div>
-  <div class="navlinks"><a href="#popular">Popular</a><a href="#reviews">Reviews</a><a href="#moods">Moods</a><button id="navLib" aria-label="My films" title="My films"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg><span class="lbl">My films</span></button></div>
+  <div class="navlinks">
+    <a class="pill-nav pill-orange" href="#popular">Selects</a>
+    <a class="pill-nav pill-green" href="#reviews">Notes</a>
+    <a class="pill-nav pill-blue" href="#moods">Moods</a>
+    <button class="pill-nav pill-paper" id="navLib" aria-label="My films" title="My films">
+      <svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>
+      <span class="lbl">Archive</span>
+    </button>
+  </div>
   <label class="reg"><span class="sr">Streaming region</span>
-    <select id="region"><option value="AE">UAE</option><option value="IN">India</option><option value="US">United States</option><option value="GB">United Kingdom</option></select></label>
-  <button class="btn sm" id="navPick">Pick by mood</button>
+    <select id="region"><option value="AE">UAE</option><option value="IN">India</option><option value="US">United States</option><option value="GB">United Kingdom</option></select>
+  </label>
+  <button class="btn sm nav-cta" id="navPick">Pick by mood</button>
 </nav>
+
 <div id="home">
   <section class="hero loading" id="hero">
     <div class="hsk" aria-hidden="true"></div><span class="grain" aria-hidden="true"></span>
     <div class="hero-in">
       <div class="pill"><span class="dot" aria-hidden="true"></span><span id="pilltxt"></span></div>
+      <p class="hero-editorial">Cinema Selects · Curated by Feeling</p>
       <h1>How are you feeling tonight?</h1>
-      <p>Tell us your mood and we’ll find the movie. Or browse what everyone is watching right now.</p>
-      <div class="row"><button class="btn" id="heroPick">Pick a movie for my mood</button><a class="btn alt" href="#popular">See what’s popular</a></div>
+      <p>Tell us your mood and we’ll cut straight to the film. Or browse what’s screening across the archive right now.</p>
+      <div class="row">
+        <button class="btn" id="heroPick">Pick a movie for my mood</button>
+        <a class="btn alt" href="#popular">Explore selects ↓</a>
+      </div>
     </div>
     <div class="fan" id="fan" hidden></div>
     <button class="feat" id="feat" hidden></button>
+    <div class="hero-brand-bar" aria-hidden="true">
+      <span class="hero-big-mark">ReelArchive</span>
+      <span class="hero-issue">ISSUE 05 · CURATED CINEMA</span>
+    </div>
   </section>
-  <section class="sec" id="popular"><p class="notice" id="notice" role="status" hidden></p><div class="shrow"><h2 class="sh">Popular right now</h2><div class="pillbar"><div class="pills" id="pills" role="group" aria-label="Filter by genre"></div><select id="langSel" class="langsel" aria-label="Language"><option value="any">Any language</option><option value="en">English</option><option value="hi">Hindi</option><option value="ml">Malayalam</option><option value="ta">Tamil</option></select><button class="gp shuf" id="popshuf" type="button">⟳ Shuffle</button></div></div><div class="scroller" id="scroller" aria-label="Popular movies"></div></section>
-  <section class="sec" id="foryou" hidden><div class="shrow"><h2 class="sh">Picked for you</h2><p class="fysub" id="fysub"></p></div><div class="scroller" id="fyrow" aria-label="Picked for you"></div></section>
-  <section class="sec" id="reviews" hidden><div class="shrow"><h2 class="sh">What people are saying</h2><button class="btn sm alt" id="revshuf" hidden>Shuffle reviews</button></div><div class="revgrid" id="revgrid"></div></section>
-  <div class="band"><section class="sec" id="moods"><h2 class="sh">Not sure what to watch? Start with your mood</h2><div class="moods" id="moodgrid"></div></section></div>
-  <div class="foot">Movie data, posters and reviews from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming availability from JustWatch.</div>
+
+  <!-- Newsprint Light Editorial Section (Gritty Culture Blog Cinema Selects) -->
+  <div class="paper-zone">
+    <section class="sec" id="popular">
+      <p class="notice" id="notice" role="status" hidden></p>
+      <div class="editorial-head">
+        <div>
+          <span class="serif-kicker">01 · Now Screening</span>
+          <h2 class="sh">Cinema Selects</h2>
+        </div>
+        <div class="view-switch" role="group" aria-label="View mode">
+          <button type="button" class="vbtn" id="viewGridBtn" aria-pressed="true">Posters</button>
+          <button type="button" class="vbtn" id="viewTableBtn" aria-pressed="false">Index Table</button>
+        </div>
+      </div>
+      <div class="shrow">
+        <div class="pillbar">
+          <div class="pills" id="pills" role="group" aria-label="Filter by genre"></div>
+          <select id="langSel" class="langsel" aria-label="Language"><option value="any">Any language</option><option value="en">English</option><option value="hi">Hindi</option><option value="ml">Malayalam</option><option value="ta">Tamil</option></select>
+          <button class="gp shuf" id="popshuf" type="button">⟳ Shuffle</button>
+        </div>
+      </div>
+      <div class="scroller" id="scroller" aria-label="Popular movies"></div>
+      <div class="selects-table-wrap" id="selectsTable" hidden></div>
+    </section>
+
+    <section class="sec" id="foryou" hidden>
+      <div class="editorial-head">
+        <div>
+          <span class="serif-kicker">02 · Tailored Cut</span>
+          <h2 class="sh">Picked for you</h2>
+          <p class="fysub" id="fysub"></p>
+        </div>
+      </div>
+      <div class="scroller" id="fyrow" aria-label="Picked for you"></div>
+    </section>
+  </div>
+
+  <!-- Dark Charcoal Cultural Commentary / Reviews -->
+  <div class="dark-zone">
+    <section class="sec" id="reviews" hidden>
+      <div class="editorial-head">
+        <div>
+          <span class="serif-kicker">03 · Underground Notes</span>
+          <h2 class="sh">What people are saying</h2>
+        </div>
+        <button class="btn sm alt" id="revshuf" hidden>Shuffle notes</button>
+      </div>
+      <div class="revgrid" id="revgrid"></div>
+    </section>
+
+    <div class="band">
+      <section class="sec" id="moods">
+        <div class="editorial-head">
+          <div>
+            <span class="serif-kicker">04 · Mood Directory</span>
+            <h2 class="sh">Start with your mood</h2>
+          </div>
+        </div>
+        <div class="moods" id="moodgrid"></div>
+
+        <!-- Signature Safety-Orange Perforated Ticket Banner -->
+        <div class="ticket-banner">
+          <span class="tb-rivets tb-rivets-l" aria-hidden="true"><i></i><i></i><i></i></span>
+          <div class="tb-body">
+            <span class="tb-eyebrow">SIGNAL DISPATCH · 5 QUESTIONS</span>
+            <h3 class="tb-title">Tune into the signal</h3>
+            <p class="tb-sub">Dial in your mood, genre appetite, runtime &amp; intensity for a bespoke double-feature shortlist.</p>
+            <button class="btn tb-cta" id="bannerPick" type="button">Launch mood picker →</button>
+          </div>
+          <span class="tb-rivets tb-rivets-r" aria-hidden="true"><i></i><i></i><i></i></span>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="reel-marquee" aria-hidden="true">
+    <div class="reel-marquee-track">
+      <span><i>Fin</i> · End of reel · Pick by mood · <i>Archive</i> · Watchlist · Diary · </span>
+      <span><i>Fin</i> · End of reel · Pick by mood · <i>Archive</i> · Watchlist · Diary · </span>
+      <span><i>Fin</i> · End of reel · Pick by mood · <i>Archive</i> · Watchlist · Diary · </span>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <div class="foot-in">
+      <div class="foot-brand">
+        <div class="foot-logo">Reel<i>mood</i></div>
+        <p>Underground mood-first film curation · Powered by TMDB &amp; JustWatch.</p>
+      </div>
+      <div class="foot-links">
+        <a href="#popular">Selects</a>
+        <a href="#reviews">Notes</a>
+        <a href="#moods">Moods</a>
+        <button type="button" id="footQuiz">Mood Picker</button>
+      </div>
+    </div>
+    <p class="foot-legal">Movie data, posters and reviews from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming availability from JustWatch.</p>
+  </footer>
 </div>
 
 <div id="lib" hidden>
-  <div class="sec"><div class="libhead"><div><h2 class="sh">My films</h2><p class="hint" id="libstats"></p></div>
-      <div class="libacts"><button class="btn sm alt" id="exp">Export backup</button><button class="btn sm alt" id="imp">Import backup</button><input type="file" id="impfile" accept="application/json,.json" hidden></div></div>
+  <div class="sec">
+    <div class="libhead">
+      <div>
+        <span class="serif-kicker">Personal Reel</span>
+        <h2 class="sh">My Archive</h2>
+        <p class="hint" id="libstats"></p>
+      </div>
+      <div class="libacts">
+        <button class="btn sm alt" id="exp">Export JSON</button>
+        <button class="btn sm alt" id="imp">Import JSON</button>
+        <input type="file" id="impfile" accept="application/json,.json" hidden>
+      </div>
+    </div>
     <p class="sharemsg" id="libmsg" role="status"></p>
-    <div class="tabs" role="group" aria-label="My films sections"><button id="tabWL" aria-selected="true">Watchlist</button><button id="tabDiary" aria-selected="false">Diary</button><button id="tabFY" aria-selected="false">For you</button><button id="tabStats" aria-selected="false">Stats</button></div>
-    <div id="libbody"></div></div>
+    <div class="tabs" role="group" aria-label="My films sections">
+      <button id="tabWL" aria-selected="true">Watchlist</button>
+      <button id="tabDiary" aria-selected="false">Diary</button>
+      <button id="tabFY" aria-selected="false">For you</button>
+      <button id="tabStats" aria-selected="false">Stats</button>
+    </div>
+    <div id="libbody"></div>
+  </div>
 </div>
 
 <div id="quiz" hidden>
   <div class="wrap">
-    <header><div class="logo" id="quizLogo" role="button" tabindex="0">Reel<i>mood</i></div><div class="steps" id="steps" aria-hidden="true"></div></header>
+    <header>
+      <div class="logo" id="quizLogo" role="button" tabindex="0">
+        <span class="monogram" aria-hidden="true">R•M</span>
+        <span class="wordmark">Reel<i>mood</i></span>
+      </div>
+      <div class="steps" id="steps" aria-hidden="true"></div>
+    </header>
     <main id="app"></main>
   </div>
 </div>

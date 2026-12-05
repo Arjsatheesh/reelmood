@@ -323,7 +323,7 @@ const MOOD_NOTE = {happy:"Keep the good mood going",stressed:"Gentle, comforting
 const MOOD_HUE = {happy:42,stressed:190,curious:262,heartbroken:338,bored:14,adventurous:150};
 $("#moodgrid").innerHTML = Object.entries(MOODS).map(([k,l],i)=>`<button class="mood" data-m="${k}" style="--h:${MOOD_HUE[k]}"><span class="mn" aria-hidden="true">0${i+1}</span><h3>${l}</h3><p>${MOOD_NOTE[k]}</p></button>`).join("");
 $("#moodgrid").onclick = e => { const b = e.target.closest(".mood"); if (b) startQuiz(b.dataset.m); };
-["navPick","heroPick"].forEach(id => $("#"+id).onclick = () => startQuiz());
+["navPick","heroPick","bannerPick","footQuiz"].forEach(id => { const el = $("#"+id); if (el) el.onclick = () => startQuiz(); });
 $("#logoHome").onclick = $("#quizLogo").onclick = () => show("home");
 $("#quizLogo").onkeydown = e => { if (e.key==="Enter") show("home"); };
 
@@ -334,8 +334,60 @@ function cardHTML(mv, key){
   const img = poster ? `<img src="${poster}" alt="" loading="lazy">` : `<span class="i" style="--h:${hueOf(mv.t||mv.title,mv.y)}">${esc((mv.t||mv.title)[0])}</span>`;
   return `<button class="card" ${key}><div class="p">${img}<span class="badge">★ ${rate}</span></div><b>${esc(mv.t||mv.title)}</b><span class="where" data-w="${mv.id||""}"></span></button>`;
 }
+let popDisplayList = [];
+let popViewMode = "grid";
+
+function renderSelectsTable(list, isLocal){
+  const host = $("#selectsTable");
+  if (!host) return;
+  if (!list.length){
+    host.innerHTML = '<p class="empty" style="padding:18px 10px">No films match these filters yet.</p>';
+    return;
+  }
+  host.innerHTML = `<table class="selects-table">
+    <thead><tr><th>Film</th><th>Year</th><th>Mood</th><th>Why watch</th></tr></thead>
+    <tbody>${list.map((m,i)=>{
+      const title = esc(m.t || m.title);
+      const yr = esc(m.y || (m.release_date||"").slice(0,4) || "–");
+      const poster = m.poster || (m.poster_path ? IMG+m.poster_path : null);
+      const moods = (m.mo || Matching.moodsFor(m.g || (m.genre_ids||[]).map(id=>GNAME[id]).filter(Boolean))).slice(0,2);
+      const moodTxt = moods.length ? moods.map(k=>MOODS[k]||k).join(" · ") : "Curated";
+      const why = esc(clip(m.d || m.overview || "Featured on ReelMood Archive", 110));
+      const attr = isLocal ? `data-i="${MOVIES.indexOf(m)}"` : `data-id="${m.id}"`;
+      return `<tr class="selects-row" tabindex="0" ${attr}>
+        <td><div class="selects-film">${poster?`<img src="${poster}" alt="" loading="lazy">`:""}<span>${title}</span></div></td>
+        <td>${yr}</td>
+        <td><span class="selects-mood">${esc(moodTxt)}</span></td>
+        <td class="selects-why">${why}</td>
+      </tr>`;
+    }).join("")}</tbody>
+  </table>`;
+}
+
+function setPopViewMode(mode){
+  popViewMode = mode === "table" ? "table" : "grid";
+  $("#viewGridBtn").setAttribute("aria-pressed", String(popViewMode === "grid"));
+  $("#viewTableBtn").setAttribute("aria-pressed", String(popViewMode === "table"));
+  $("#scroller").hidden = popViewMode === "table";
+  $("#selectsTable").hidden = popViewMode !== "table";
+}
+
+$("#viewGridBtn").onclick = () => setPopViewMode("grid");
+$("#viewTableBtn").onclick = () => setPopViewMode("table");
+$("#selectsTable").onclick = e => {
+  const tr = e.target.closest(".selects-row"); if (!tr) return;
+  tr.dataset.id ? openModal(tr.dataset.id) : openLocal(MOVIES[tr.dataset.i]);
+};
+$("#selectsTable").onkeydown = e => {
+  if (e.key !== "Enter") return;
+  const tr = e.target.closest(".selects-row"); if (!tr) return;
+  tr.dataset.id ? openModal(tr.dataset.id) : openLocal(MOVIES[tr.dataset.i]);
+};
+
 function renderRow(list){
+  popDisplayList = list;
   $("#scroller").innerHTML = list.map(m=>cardHTML(m,`data-id="${m.id}"`)).join("");
+  renderSelectsTable(list, false);
 }
 function fallbackHome(){
   $("#hero").classList.remove("loading");
@@ -812,6 +864,7 @@ async function loadPopular(){
   if (!live()){
     const list = shuffle(MOVIES.filter(m=>(g==="All"||m.g.includes(g)) && (L==="any"||(LANG_OF[m.t]||"en")===L)).sort((a,b)=>b.r-a.r).slice(0,22)).slice(0,14);
     sc.innerHTML = list.length ? list.map(m=>cardHTML(m,`data-i="${MOVIES.indexOf(m)}"`)).join("") : '<p class="empty">No built-in films for this combination. Connect TMDB for more.</p>';
+    renderSelectsTable(list, true);
     return;
   }
   if (g==="All" && L==="any"){ if (popAll.length) sampleRow(popAll); return; }
