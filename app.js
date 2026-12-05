@@ -1124,3 +1124,46 @@ $("#libbody").addEventListener("change", e => { if (e.target.id==="statsYear"){ 
 $("#tabStats").onclick = () => { libTab = "stats"; renderLib(); };
 
 initHome();
+
+/* ---------- CURSOR MAGIC TRAIL (Figma Riff inspired) ---------- */
+(function initCursorMagic(){
+  if (typeof window==="undefined" || window.matchMedia("(prefers-reduced-motion: reduce)").matches || window.matchMedia("(pointer: coarse)").matches) return;
+  const TILES = [
+    {ch:"&", bg:"#F2F2F0", fg:"#111111"},
+    {ch:"@", bg:"#22C55E", fg:"#FFFFFF"},
+    {ch:"+", bg:"#FFA620", fg:"#111111"},
+    {ch:"#", bg:"#2563EB", fg:"#FFFFFF"},
+    {ch:"*", bg:"#1C1C1E", fg:"#FFFFFF"},
+    {ch:"/", bg:"#8AB4F8", fg:"#111111"},
+    {ch:"?", bg:"#C4B5FD", fg:"#111111"},
+    {ch:"!", bg:"#FDA4AF", fg:"#111111"},
+    {ch:"*", bg:"#FF4500", fg:"#FFFFFF"},
+    {ch:"%", bg:"#FF7A00", fg:"#FFFFFF"}
+  ];
+  const layer = document.createElement("div");
+  layer.className = "cursor-trail-layer";
+  layer.setAttribute("aria-hidden","true");
+  document.body.appendChild(layer);
+
+  let lx = -999, ly = -999, idx = 0;
+  window.addEventListener("pointermove", e => {
+    if (e.pointerType==="touch") return;
+    const dx = e.clientX - lx, dy = e.clientY - ly;
+    if (dx*dx + dy*dy < 1296) return;
+    lx = e.clientX; ly = e.clientY;
+
+    const t = TILES[idx++ % TILES.length];
+    const tile = document.createElement("span");
+    tile.className = "cursor-tile";
+    tile.textContent = t.ch;
+    tile.style.background = t.bg;
+    tile.style.color = t.fg;
+    tile.style.left = `${e.clientX + (Math.random()*12 - 6)}px`;
+    tile.style.top = `${e.clientY + (Math.random()*12 - 6)}px`;
+    tile.style.setProperty("--r", `${(Math.random()*24 - 12).toFixed(1)}deg`);
+    layer.appendChild(tile);
+    if (layer.childElementCount > 14) layer.firstElementChild.remove();
+    tile.addEventListener("animationend", () => tile.remove(), {once:true});
+    setTimeout(() => { if (tile.isConnected) tile.remove(); }, 900);
+  }, {passive:true});
+})();
